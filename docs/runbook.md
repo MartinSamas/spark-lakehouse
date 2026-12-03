@@ -101,6 +101,24 @@ docker compose exec spark-master python3 scripts/run_pipeline.py \
 
 Individual Silver jobs also accept `--batch-date` via `spark-submit`. `transform_crm_events.py` also takes `--strategy {broadcast,salted,sort_merge}` for the skew comparison.
 
+### Running the Gold Marts
+
+Gold reads only Silver. `--layers` defaults to `bronze silver gold`, so a plain range run behaves like the daily DAG. For a long backfill it is faster to run Bronze + Silver over the range, then build Gold **once** with `--full-refresh`. This recomputes every month/day of the incremental marts; the snapshot marts are always fully rebuilt.
+
+```bash
+# Backfill pattern: Bronze + Silver for the range, then Gold once for the last date
+docker compose exec spark-master python3 scripts/run_pipeline.py \
+  --start 2026-01-01 --end 2026-01-14 --layers bronze silver --master 'local[2]'
+docker compose exec spark-master python3 scripts/run_pipeline.py \
+  --start 2026-01-14 --end 2026-01-14 --layers gold --full-refresh --master 'local[2]'
+
+# One Gold mart for one date (what an Airflow gold task runs)
+docker compose exec spark-master spark-submit --master spark://spark-master:7077 \
+  /opt/workspace/spark_jobs/gold/build_project_profitability.py --batch-date 2026-01-14
+```
+
+`build_project_profitability.py`, `build_department_finance.py` and `build_client_engagement.py` also accept `--full-refresh`. Gold DQ results land in `dq_audit_results` with `layer = 'gold'`. A failed `ERROR` check (e.g. a Silver→Gold `reconcile_*` mismatch) fails the job. The churn feature table stays empty until Silver has processed 2026-01-17 (the day after survey Wave 1 closes).
+
 ### Running Unit Tests
 ```bash
 docker compose run --rm spark-master pytest -v

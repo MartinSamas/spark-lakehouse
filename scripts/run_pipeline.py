@@ -69,7 +69,33 @@ def silver_steps() -> list[Step]:
     ]
 
 
-LAYERS: dict[str, Callable[[], list[Step]]] = {"bronze": bronze_steps, "silver": silver_steps}
+def gold_steps(full_refresh: bool = False) -> list[Step]:
+    from spark_jobs.gold import (
+        build_client_engagement,
+        build_department_finance,
+        build_employee_churn_features,
+        build_hr_enps_analytics,
+        build_project_profitability,
+    )
+
+    def incremental(job_run: Callable[..., object]) -> Callable[[SparkSession, str], object]:
+        return lambda spark, batch_date: job_run(spark, batch_date, full_refresh=full_refresh)
+
+    # Gold marts are independent of each other (parallel in the DAG); all read only Silver.
+    return [
+        ("gold.project_profitability", incremental(build_project_profitability.run)),
+        ("gold.department_finance", incremental(build_department_finance.run)),
+        ("gold.client_engagement", incremental(build_client_engagement.run)),
+        ("gold.hr_enps_analytics", build_hr_enps_analytics.run),
+        ("gold.employee_churn_features", build_employee_churn_features.run),
+    ]
+
+
+LAYERS: dict[str, Callable[[], list[Step]]] = {
+    "bronze": bronze_steps,
+    "silver": silver_steps,
+    "gold": gold_steps,
+}
 
 
 def date_range(start: str, end: str) -> list[str]:
@@ -84,13 +110,19 @@ def main() -> None:
     parser.add_argument("--layers", nargs="+", choices=list(LAYERS), default=list(LAYERS))
     parser.add_argument("--only", nargs="*", default=None, help="Run only these step names.")
     parser.add_argument("--master", default=None, help="Spark master (default: env / local[*]).")
+    parser.add_argument(
+        "--full-refresh",
+        action="store_true",
+        help="Gold: recompute every month/day of the incremental marts (e.g. after a backfill).",
+    )
     args = parser.parse_args()
 
     spark = get_spark_session("medallion-range-runner", master=args.master)
     try:
         for batch_date in date_range(args.start, args.end):
             for layer in args.layers:
-                for name, step in LAYERS[layer]():
+                steps = gold_steps(args.full_refresh) if layer == "gold" else LAYERS[layer]()
+                for name, step in steps:
                     if args.only and name not in args.only:
                         continue
                     started = time.monotonic()

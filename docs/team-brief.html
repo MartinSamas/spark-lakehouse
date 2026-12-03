@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lakehouse Team Brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a calm project brief for colleagues, plain words, every number checked
+   IDEA a refinery flow sheet: raw ore (files) is refined into bronze, silver, gold metal
+   PICTURE the pipeline drawn as metal-coloured stations, rejected rows dropping to a red bin
+   COLOUR white / near-black ground, metal fields bronze #a8642c, silver #7d8b99, gold #c79a1c, reject red #d63a2f
+   TYPE Sofia Sans Condensed 800 display + Instrument Sans text
+   LAYOUT title and verdict across the top, pipeline full width beneath, then sections in two columns that stack under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--ink:light-dark(#15171a,#eceef0);--mute:light-dark(#5b636b,#a3abb3);--line:light-dark(#dde1e5,#2b3036);--panel:light-dark(#f4f5f6,#1a1d20);--bronze:light-dark(#a8642c,#d08a4f);--silver:light-dark(#7d8b99,#a9b6c2);--gold:light-dark(#c79a1c,#e2b93b);--red:light-dark(#d63a2f,#ef6a5f);--bronze-t:light-dark(#f6e9dd,#2c2118);--silver-t:light-dark(#eceff2,#22272c);--gold-t:light-dark(#faf1d4,#2c2611);--red-t:light-dark(#fbe3e1,#2e1a19)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(36px,5.4vw,56px)}
+h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:12px}
+h3{font-size:22px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.band+.band{border-top:1px solid var(--line)}
+.lede{font-size:19px;max-width:62ch;margin-top:14px}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:999px;border:1px solid var(--line)}
+nav.scroll a:hover,nav.scroll a:focus-visible{border-color:var(--ink);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin:22px 0 0}
+.fig-n{border-top:3px solid var(--ink);padding-top:8px}
+.fig-n b{display:block;font:800 clamp(30px,4vw,42px)/1 "Sofia Sans Condensed",sans-serif;white-space:nowrap}
+.fig-n span{font-size:14px;color:var(--mute)}
+/* pipeline */
+.pipe{display:grid;grid-template-columns:1.1fr auto 1fr auto 1.25fr auto 1.25fr auto 1fr;align-items:stretch;gap:0;margin-top:28px}
+.st{border-radius:10px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:6px}
+.st h3{font-size:24px}
+.st ul{margin:0;padding-left:18px;font-size:14px}
+.st .tag{font-size:13px;font-weight:700}
+.st.land{background:var(--panel);border:1px dashed var(--mute)}
+.st.br{background:var(--bronze-t);border:2px solid var(--bronze)}
+.st.si{background:var(--silver-t);border:2px solid var(--silver)}
+.st.go{background:var(--gold-t);border:2px solid var(--gold)}
+.st.rep{background:var(--panel);border:2px solid var(--ink)}
+.arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 6px;font-size:12px;font-weight:700;color:var(--mute);text-align:center;width:72px}
+.arrow i{display:block;width:100%;height:2px;background:var(--ink);position:relative;margin:6px 0}
+.arrow i::after{content:"";position:absolute;right:-1px;top:-5px;border:6px solid transparent;border-left:9px solid var(--ink);border-right:0}
+.gate{display:inline-block;width:14px;height:14px;transform:rotate(45deg);background:var(--ink);margin-bottom:4px}
+.under{display:grid;grid-template-columns:1.1fr auto 1fr auto 1.25fr auto 1.25fr auto 1fr;margin-top:10px}
+.bin{grid-column:5;background:var(--red-t);border:2px solid var(--red);border-radius:10px;padding:10px 12px;font-size:14px}
+.audit{grid-column:3/span 5;margin-top:10px;border:2px solid var(--ink);border-radius:10px;padding:8px 12px;font-size:14px;text-align:center}
+.flow{grid-column:1/-1;margin-top:10px;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600;text-align:center}
+@media(max-width:760px){.pipe,.under{grid-template-columns:1fr}.arrow{width:auto;flex-direction:row;gap:8px;padding:6px 0}.arrow i{width:2px;height:22px;margin:0}.arrow i::after{right:-5px;top:auto;bottom:-2px;border:6px solid transparent;border-top:9px solid var(--ink);border-bottom:0}.bin,.audit,.flow{grid-column:1}}
+/* generic layout */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.card{background:var(--panel);border-radius:10px;padding:16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+code{font:14px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;background:var(--panel);padding:1px 5px;border-radius:4px}
+pre{overflow-x:auto;background:var(--panel);padding:14px;border-radius:10px;margin:0;font:13.5px/1.5 ui-monospace,Consolas,monospace}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+/* bars */
+.bars{display:grid;gap:8px;margin-top:10px}
+.bar{display:grid;grid-template-columns:minmax(7em,11em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bar .tr{height:18px;background:var(--panel);border-radius:4px;position:relative;overflow:hidden}
+.bar .tr span{position:absolute;inset:0 auto 0 0;border-radius:4px}
+.bar .v{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.stackbar{display:flex;height:34px;border-radius:6px;overflow:hidden;margin:10px 0 6px}
+.stackbar span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.waffle{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;max-width:520px;margin:12px 0}
+.waffle i{aspect-ratio:1;border-radius:2px;background:var(--silver-t);border:1px solid var(--line)}
+.waffle i.v{background:var(--red);border-color:var(--red)}
+.fig{position:relative;min-height:220px;margin-top:8px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:"Instrument Sans",system-ui,sans-serif;font-size:13px;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+/* gold schemas */
+.marts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;margin-top:14px}
+.mart{border:2px solid var(--gold);border-radius:10px;padding:14px;background:var(--bg)}
+.mart h3{font-size:20px;overflow-wrap:anywhere}
+.mart .grain{font-size:14px;margin-bottom:8px}
+.cols{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.cols code{font-size:12.5px}
+.cols code.k{background:var(--gold-t);outline:1px solid var(--gold)}
+.mart .q{font-size:14px;margin:0}
+.lin td,.lin th{text-align:center;padding:6px}
+.lin td:first-child,.lin th:first-child{text-align:left}
+.lin .y{color:var(--gold);font-size:18px;line-height:1}
+/* status */
+.status{display:grid;gap:12px}
+.srow{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:14px;align-items:start;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.srow b{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:3px 9px;border-radius:999px;border:1px solid var(--line)}
+.chip.done{background:var(--gold-t);border-color:var(--gold)}
+.chip.todo{background:var(--red-t);border-color:var(--red)}
+@media(max-width:600px){.srow{grid-template-columns:1fr;gap:6px}table{font-size:13px}th,td{padding:6px 4px}.bar{grid-template-columns:minmax(6em,8em) minmax(0,1fr) auto}}
+.copy{font:600 14px "Instrument Sans",sans-serif;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;margin:0 0 8px}
+.copy:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+dl{display:grid;grid-template-columns:minmax(8em,12em) minmax(0,1fr);gap:8px 18px;margin:0}
+dt{font-weight:700}
+dd{margin:0}
+@media(max-width:600px){dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:10px}}
+@media(prefers-reduced-motion:no-preference){.bar .tr span{animation:grow .8s ease-out both}@keyframes grow{from{width:0}}}
+</style>
+</head>
+<body>
+
+<header class="band" id="summary">
+<div class="wrap">
+<h1>Raw daily files in, trusted business tables out</h1>
+<p class="lede">The CorpTech lakehouse cleans HR, finance, sales and survey files every day and turns them into tables the business can trust. <b>Bronze, Silver and Gold are built and tested. Next up: the dashboards, the remaining Airflow wiring and the final docs.</b></p>
+<div class="figs" id="figs"></div>
+
+<div class="pipe" aria-label="Pipeline: landing files to Bronze to Silver to Gold to reports">
+  <div class="st land"><span class="tag">Landing zone</span><h3>10 raw datasets</h3><ul><li>CSV, JSON, Parquet</li><li>one folder per day</li><li>HR, finance, CRM, surveys</li></ul></div>
+  <div class="arrow">daily files<i></i></div>
+  <div class="st br"><span class="tag">Bronze</span><h3>Raw copy</h3><ul><li>nothing changed</li><li>+ batch date, load time, file name</li><li>safe to re-run</li></ul></div>
+  <div class="arrow"><span class="gate"></span>checks<i></i></div>
+  <div class="st si"><span class="tag">Silver</span><h3>Clean &amp; conformed</h3><ul><li>types, dates, duplicates fixed</li><li>money converted to EUR</li><li>employee history (SCD2)</li></ul></div>
+  <div class="arrow"><span class="gate"></span>checks<i></i></div>
+  <div class="st go"><span class="tag">Gold</span><h3>Business tables</h3><ul><li>project profit</li><li>department costs</li><li>client activity, eNPS</li><li>churn ML features</li></ul></div>
+  <div class="arrow">KPIs<i></i></div>
+  <div class="st rep"><span class="tag">Reports</span><h3>Dashboard</h3><ul><li>Streamlit + DuckDB</li><li>reads Gold only</li></ul></div>
+</div>
+<div class="under">
+  <div class="bin"><b>Quarantine.</b> Bad rows are never deleted. They go here with the reason, e.g. <code>hours_exceed_24</code>.</div>
+  <div class="audit"><b>dq_audit_results</b>: every check, every day, stored as a table (pass / warn / fail)</div>
+  <div class="flow">Airflow runs the whole chain once per day for each <code>batch_date</code>, and can replay old days (backfill)</div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#data">The data</a><a href="#layers">Layers</a><a href="#history">Employee history</a><a href="#gold">Gold tables</a><a href="#results">First results</a><a href="#quality">Data quality</a><a href="#churn">Churn features</a><a href="#status">Status</a><a href="#run">How to run</a><a href="#words">Glossary</a>
+</nav>
+
+<section class="band" id="data"><div class="wrap two">
+<div>
+<h2>Ten source datasets, 200 days of history</h2>
+<p>Each day the source systems drop new files. Three small reference files are sent in full every day; the rest arrive as one new folder per day (<code>date=YYYY-MM-DD</code>).</p>
+<p>We develop on <b>200 days</b> (2026-01-01 to 2026-07-19). The course keeps <b>70 more days</b> (to 2026-09-27) for grading, so every job must handle days it has never seen.</p>
+<p class="small mute">We test on the first 14 days, then scale to all 200.</p>
+</div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Area</th><th>Dataset</th><th>Format</th><th>Arrives</th></tr></thead>
+<tbody id="datasets"></tbody>
+</table></div>
+</div></section>
+
+<section class="band" id="layers"><div class="wrap">
+<h2>Each layer has one job</h2>
+<div class="two">
+<div>
+<p><b style="color:var(--bronze)">Bronze</b> keeps an exact copy of every file, plus three columns that tell us when and where each row came from. If a later step has a bug, we can rebuild from here.</p>
+<p><b style="color:var(--silver)">Silver</b> fixes known problems in the source data:</p>
+<ul>
+<li>exact and near-duplicate rows (timesheets, expenses, surveys)</li>
+<li>dates written two ways: <code>2026-01-31</code> and <code>31.01.2026</code></li>
+<li>invoices for projects that do not exist (<code>PRJ_ORPHAN_*</code>)</li>
+<li>impossible hours (0 or less, more than 24)</li>
+<li>missing weekend exchange rates (we reuse Friday's rate)</li>
+</ul>
+<p>Negative invoices are <b>credit notes</b>, not errors, so they stay.</p>
+<p><b style="color:var(--gold)">Gold</b> answers business questions: is this project profitable, how engaged is each team, who might leave.</p>
+</div>
+<div class="card">
+<h3>Nothing is silently lost</h3>
+<p class="small">Timesheets, first 14 days: every raw row is either kept or quarantined with a reason.</p>
+<div class="stackbar" id="recon"></div>
+<div class="legend" id="reconLegend"></div>
+<p class="small mute" style="margin-top:10px" id="reconNote"></p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="history"><div class="wrap two">
+<div>
+<h2>We remember what was true on each day</h2>
+<p>People change team, role or pay. If we only kept today's pay rate, last month's project costs would change every time someone got a raise.</p>
+<p>So Silver keeps <b>every version</b> of each employee with the dates it was valid (<code>valid_from</code>, <code>valid_to</code>). This is called <b>SCD Type 2</b>. Gold looks up the version that was valid <b>on the day the work was done</b>.</p>
+<pre>timesheet.emp_id = employee.emp_id
+AND timesheet.work_date BETWEEN employee.valid_from AND employee.valid_to</pre>
+</div>
+<figure style="margin:0">
+<div class="fig" id="scdFig" role="img" aria-label="An employee's rate rises from 50 to 60 EUR on 15 January; work on 10 January costs 50 per hour, work on 20 January costs 60 per hour"><svg id="scdSvg"></svg></div>
+<figcaption class="small mute">Example from our tests: 8 hours on 10 Jan cost 8 × 50 = 400 EUR; 8 hours on 20 Jan cost 8 × 60 = 480 EUR. Total 880, not 960.</figcaption>
+</figure>
+</div></section>
+
+<section class="band" id="gold"><div class="wrap">
+<h2>Gold: seven tables, each answers one question</h2>
+<p>Gold reads only Silver. Highlighted columns are the <b>grain</b>: the columns that make a row unique.</p>
+<div class="marts" id="marts"></div>
+<h3 style="margin-top:28px">Which Silver tables feed which Gold table</h3>
+<div class="scroll"><table class="lin" id="lineage"></table></div>
+</div></section>
+
+<section class="band" id="results"><div class="wrap">
+<h2 id="resultsTitle">First results on the 14-day slice</h2>
+<p class="mute small" id="resultsNote"></p>
+<div class="two">
+<div><h3>CRM events by type</h3><div class="bars" id="evBars"></div>
+<h3 style="margin-top:22px">One client sends 45 of every 100 events</h3>
+<div class="waffle" id="waffle" role="img" aria-label="VIP_CORP_001 sends about 45 percent of all CRM events"></div>
+<p class="small">That client, <code>VIP_CORP_001</code>, creates <b>skew</b>: one Spark task gets most of the work. Silver solves it with a broadcast join; Gold's aggregation is not affected.</p>
+</div>
+<div><h3>eNPS by department, survey wave 1</h3><div class="bars" id="enpsBars"></div>
+<p class="small mute">eNPS = % promoters (score 9–10) minus % detractors (0–6). It runs from −100 to +100.</p>
+<h3 style="margin-top:22px">Department spend, January</h3><div class="bars" id="deptBars"></div>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="quality"><div class="wrap two">
+<div>
+<h2>Every check is written down</h2>
+<p><b>Hard checks</b> (ERROR) stop the pipeline. Examples: a key column is empty, a key is duplicated, an amount could not be converted to EUR, a Gold total does not match the Silver total.</p>
+<p><b>Soft checks</b> (WARN) log a warning and continue. Example: more than 8% of a day's rows went to quarantine.</p>
+<p>Gold adds <b>reconciliation checks</b>: hours, costs, revenue and event counts must be the same before and after aggregation.</p>
+</div>
+<div class="card">
+<h3>Check results in <code>dq_audit_results</code></h3>
+<div class="bars" id="dqBars"></div>
+<div class="legend" style="margin-top:10px"><span><i class="dot" style="background:var(--gold)"></i>pass</span><span><i class="dot" style="background:var(--bronze)"></i>warn</span><span><i class="dot" style="background:var(--red)"></i>fail</span></div>
+<p class="small mute" style="margin-top:10px" id="dqNote"></p>
+</div>
+</div></section>
+
+<section class="band" id="churn"><div class="wrap">
+<h2>Churn features use only what we knew on day 17</h2>
+<div class="two">
+<div>
+<p>The ML table helps predict who may leave. The danger is <b>leakage</b>: accidentally using information from the future, which makes a model look great in testing and fail in real life.</p>
+<p>For survey wave 1 we take a <b>snapshot on 17 January</b>. Features use only data known by then: the employee's details that day, the last 17 days of timesheets, and their survey answers. The label <code>churned_within_quarter</code> is 1 if they leave in the 90 days after the snapshot.</p>
+<p class="small">Each later survey wave adds a new snapshot, so the model can also be tested on the 70-day holdout.</p>
+</div>
+<figure style="margin:0">
+<div class="fig" id="churnFig" role="img" aria-label="Timeline: features from 1 to 17 January, snapshot on 17 January, label window to 17 April"><svg id="churnSvg"></svg></div>
+<figcaption class="small mute">Features look back, the label looks forward. They never overlap.</figcaption>
+</figure>
+</div>
+</div></section>
+
+<section class="band" id="status"><div class="wrap">
+<h2>Where we are against the grading rubric</h2>
+<div class="status" id="statusRows"></div>
+</div></section>
+
+<section class="band" id="run"><div class="wrap two">
+<div>
+<h2>How to run it</h2>
+<p>Everything runs in Docker. Copy <code>.env.example</code> to <code>.env</code>, then start the stack. Spark UI is on port 8081, Spark History on 18080, Airflow on 8080, the dashboard on 8501.</p>
+<p class="small mute">On a laptop with little free memory, stop Airflow while you run the pipeline by hand: <code>docker compose stop airflow-webserver airflow-scheduler</code>.</p>
+<p>Full details: <code>docs/runbook.md</code>. Gold design: <code>docs/architecture.md</code> section 8 and <code>docs/GOLD_PLAN.md</code>.</p>
+</div>
+<div>
+<button class="copy" type="button" id="copyBtn">Copy commands</button>
+<pre id="cmds">docker compose up -d --build
+
+# Bronze + Silver for the 14-day slice
+docker compose exec spark-master python3 scripts/run_pipeline.py \
+  --start 2026-01-01 --end 2026-01-14 --layers bronze silver --master 'local[2]'
+
+# Gold once, rebuilding every month
+docker compose exec spark-master python3 scripts/run_pipeline.py \
+  --start 2026-01-14 --end 2026-01-14 --layers gold --full-refresh --master 'local[2]'
+
+# Tests
+docker compose run --rm spark-master pytest -q</pre>
+</div>
+</div></section>
+
+<section class="band" id="words"><div class="wrap">
+<h2>Words we use</h2>
+<dl>
+<dt>Delta Lake</dt><dd>The file format for all our tables. It adds safe overwrites and history ("time travel") on top of Parquet files.</dd>
+<dt>batch_date</dt><dd>The day a job is processing. Every job takes it as a parameter.</dd>
+<dt>Idempotent</dt><dd>Running the same day twice gives the same result, with no duplicate rows.</dd>
+<dt>Quarantine</dt><dd>A table of rejected rows, each with a list of reasons (<code>dq_reasons</code>).</dd>
+<dt>SCD Type 2</dt><dd>Keeping every version of a record with the dates it was valid.</dd>
+<dt>Point-in-time join</dt><dd>Matching a fact to the version of a record that was valid on the fact's date.</dd>
+<dt>Watermark</dt><dd>The latest day Silver has processed. Gold never assumes facts after it.</dd>
+<dt>Skew</dt><dd>When one key (here one client) holds much more data than the others, so one worker does most of the work.</dd>
+<dt>eNPS</dt><dd>Employee Net Promoter Score: % promoters minus % detractors on "would you recommend working here?"</dd>
+<dt>Compa-ratio</dt><dd>An employee's pay divided by the median pay of peers in the same department and level.</dd>
+</dl>
+</div></section>
+
+<script>
+{
+const R = {
+  generated: "",
+  figs: [],
+  recon: null,
+  events: [],
+  vipShare: 45.05,
+  enps: [],
+  dept: [],
+  dq: []
+};
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => Number(n).toLocaleString("en-US");
+const $ = id => document.getElementById(id);
+
+const datasets = [
+  ["Business / CRM","clients","CSV","full file daily"],
+  ["Business / CRM","projects","CSV","full file daily"],
+  ["Business / CRM","crm_events","JSONL","new folder daily"],
+  ["HR","employees","CSV","full snapshot daily"],
+  ["HR","timesheets","Parquet","new folder daily"],
+  ["Surveys","survey_questions","JSON","full file daily"],
+  ["Surveys","employee_surveys","JSONL","during survey waves"],
+  ["Finance","fx_rates","JSON","weekdays only"],
+  ["Finance","invoices","JSONL","new folder daily"],
+  ["Finance","expenses","CSV","new folder daily"]
+];
+$("datasets").innerHTML = datasets.map(d => `<tr>${d.map((c,i) => `<td>${i===1?`<code>${esc(c)}</code>`:esc(c)}</td>`).join("")}</tr>`).join("");
+
+$("figs").innerHTML = R.figs.map(f => `<div class="fig-n"><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join("");
+
+if (R.recon) {
+  const parts = R.recon.parts, total = R.recon.raw;
+  $("recon").innerHTML = parts.map(p => `<span style="width:${(p[1]/total*100).toFixed(2)}%;background:${p[2]}" title="${esc(p[0])}: ${fmt(p[1])}"></span>`).join("");
+  $("reconLegend").innerHTML = parts.map(p => `<span><i class="dot" style="background:${p[2]}"></i>${esc(p[0])}: <b>${fmt(p[1])}</b></span>`).join("");
+  $("reconNote").textContent = R.recon.note;
+}
+
+const bars = (el, rows, color, unit = "") => {
+  const max = Math.max(...rows.map(r => Math.abs(r[1])), 1);
+  el.innerHTML = rows.map(r => `<div class="bar"><span>${esc(r[0])}</span><span class="tr"><span style="width:${(Math.abs(r[1])/max*100).toFixed(1)}%;background:${r[1] < 0 ? "var(--red)" : color}"></span></span><span class="v">${esc(r[2] ?? fmt(r[1]) + unit)}</span></div>`).join("");
+};
+bars($("evBars"), R.events, "var(--silver)");
+bars($("enpsBars"), R.enps, "var(--gold)");
+bars($("deptBars"), R.dept, "var(--bronze)");
+$("waffle").innerHTML = Array.from({length: 100}, (_, i) => `<i class="${i < Math.round(R.vipShare) ? "v" : ""}"></i>`).join("");
+$("resultsNote").textContent = R.generated;
+
+$("dqBars").innerHTML = R.dq.map(r => {
+  const t = r[1] + r[2] + r[3] || 1;
+  return `<div class="bar"><span>${esc(r[0])}</span><span class="tr" style="display:flex">${[[r[1],"var(--gold)"],[r[2],"var(--bronze)"],[r[3],"var(--red)"]].map(x => `<span style="position:static;display:block;width:${(x[0]/t*100).toFixed(1)}%;background:${x[1]};border-radius:0"></span>`).join("")}</span><span class="v">${fmt(r[1])} / ${fmt(r[2])} / ${fmt(r[3])}</span></div>`;
+}).join("");
+
+const marts = [
+  ["gold_project_profitability","Is each project making money, month by month?",["project_id","year_month"],["net_revenue_eur","credit_notes_eur","billable_hours","labor_cost_eur","gross_margin_eur","gross_margin_pct","budget_utilization_pct"],"Labor cost uses the pay rate valid on each work day."],
+  ["gold_project_profitability_summary","Which projects are over budget overall?",["project_id"],["net_revenue_eur","labor_cost_eur","gross_margin_pct","budget_utilization_pct","remaining_budget_eur","is_over_budget"],"Lists every project, also those with no activity yet."],
+  ["gold_department_finance","Where does each department spend money, and how busy are its people?",["department","category","year_month"],["total_expense_eur","expense_count","dept_avg_headcount","dept_billable_utilization_pct"],"dept_* columns repeat on each category row: do not add them up."],
+  ["gold_client_engagement","How active is each client, and is the API fast?",["client_id","client_tier","event_type","event_date"],["event_count","avg_api_latency_ms","critical_ticket_count","pipeline_arr_delta_eur"],"Built per day, so one late file only rebuilds its own day."],
+  ["gold_hr_enps_analytics","How engaged is each team, and who is leaving?",["department","seniority_level","work_mode","survey_wave"],["respondent_count","enps_score","avg_q02_work_life_balance","…q10","headcount","voluntary_attrition_rate"],"Counts of promoters and detractors are kept, so groups can be combined exactly."],
+  ["gold_hr_survey_comments","What do employees write?",["survey_id","question_id"],["department","survey_wave","enps_category","comment_text"],"No employee id: comments stay anonymous."],
+  ["gold_employee_churn_features","Who might leave in the next 90 days? (ML input)",["emp_id","survey_wave"],["compa_ratio","tenure_years","months_since_promotion","avg_daily_hours","weekend_work_days","enps_score","churned_within_quarter"],"Only data known on the snapshot day."]
+];
+$("marts").innerHTML = marts.map(m => `<article class="mart"><h3>${esc(m[0])}</h3><p class="grain">${esc(m[1])}</p><div class="cols">${m[2].map(c => `<code class="k">${esc(c)}</code>`).join("")}${m[3].map(c => `<code>${esc(c)}</code>`).join("")}</div><p class="q mute">${esc(m[4])}</p></article>`).join("");
+
+const silverTables = ["timesheets","invoices","expenses","employees_scd2","projects","clients","crm_events","survey_*"];
+const goldShort = ["Profit","Profit summary","Dept finance","Client engagement","HR eNPS","Comments","Churn features"];
+// Columns: Profit, Profit summary, Dept finance, Client engagement, HR eNPS, Comments, Churn.
+// The summary is built from the monthly profit table plus projects and clients.
+const uses = [
+  [1,0,1,0,0,0,1], // timesheets
+  [1,0,0,0,0,0,0], // invoices
+  [0,0,1,0,0,0,0], // expenses
+  [1,0,1,0,1,1,1], // employees_scd2
+  [1,1,0,0,0,0,0], // projects
+  [1,1,0,0,0,0,0], // clients
+  [0,0,0,1,0,0,0], // crm_events
+  [0,0,0,0,1,1,1]  // survey_*
+];
+$("lineage").innerHTML = `<thead><tr><th>Silver table</th>${goldShort.map(g => `<th>${esc(g)}</th>`).join("")}</tr></thead><tbody>${silverTables.map((s,i) => `<tr><td><code>${esc(s)}</code></td>${uses[i].map(u => `<td>${u ? '<span class="y" aria-label="used">●</span>' : ""}</td>`).join("")}</tr>`).join("")}</tbody>`;
+
+const status = [
+  ["Pipelines (35 pts)", [["Bronze: 10 datasets",1],["Silver: cleaning, SCD2, EUR, quarantine",1],["Gold: 5 marts + 2 helper tables",1],["Skew evidence from Spark UI",0]]],
+  ["Data quality (20 pts)", [["Silver checks + quarantine",1],["Gold checks + reconciliation",1],["Bronze gate",0],["Gate tasks in Airflow",0]]],
+  ["Orchestration (20 pts)", [["Bronze + Gold tasks in the DAG",1],["Silver tasks in the DAG",0],["Verified 200-day backfill",0]]],
+  ["Reporting (15 pts)", [["Home page with table status",1],["4 business and DQ views",0]]],
+  ["Code, tests, docs (10 pts)", [["Unit + integration tests",1],["Runbook and architecture (Gold)",1],["Finish remaining doc sections",0]]],
+  ["Bonus (+10)", [["Leak-free churn feature table",1],["Train model, report ROC-AUC",0]]]
+];
+$("statusRows").innerHTML = status.map(s => `<div class="srow"><b>${esc(s[0])}</b><div class="chips">${s[1].map(c => `<span class="chip ${c[1] ? "done" : "todo"}">${c[1] ? "Done" : "To do"}: ${esc(c[0])}</span>`).join("")}</div></div>`).join("");
+
+const svgEl = (s, W, H, body) => { s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.innerHTML = body; };
+const drawScd = () => {
+  const s = $("scdSvg"), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const L = 44, Rr = W - 16, T = 30, B = H - 44;
+  const x = d => L + (d - 1) / 30 * (Rr - L);
+  const y = v => B - (v - 40) / 30 * (B - T);
+  const narrow = W < 520;
+  let g = `<line x1="${L}" y1="${B}" x2="${Rr}" y2="${B}" stroke="currentColor" stroke-width="1"/>`;
+  [1,10,15,20,31].forEach(d => { if (narrow && d === 1) return; g += `<line x1="${x(d)}" y1="${B}" x2="${x(d)}" y2="${B+5}" stroke="currentColor"/><text x="${x(d)}" y="${B+20}" text-anchor="middle">${d} Jan</text>`; });
+  g += `<path d="M${x(1)},${y(50)} H${x(15)} V${y(60)} H${x(31)}" fill="none" stroke="var(--gold)" stroke-width="4"/>`;
+  g += `<text x="${x(1)+4}" y="${y(50)-10}">50 EUR/h</text><text x="${x(31)-4}" y="${y(60)-10}" text-anchor="end">60 EUR/h</text>`;
+  g += `<text x="${x(15)+6}" y="${T-12}">version 2 starts 15 Jan</text>`;
+  [[10,50,"400 EUR"],[20,60,"480 EUR"]].forEach(p => { g += `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="7" fill="var(--bronze)" stroke="var(--bg)" stroke-width="2"/><text x="${x(p[0])}" y="${y(p[1])+26}" text-anchor="middle">8h = ${p[2]}</text>`; });
+  svgEl(s, W, H, `<g style="color:var(--ink)">${g}</g>`);
+};
+const drawChurn = () => {
+  const s = $("churnSvg"), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const L = 16, Rr = W - 16, mid = H / 2;
+  const d0 = 1, d1 = 110, x = d => L + (d - d0) / (d1 - d0) * (Rr - L);
+  const narrow = W < 520;
+  let g = `<line x1="${L}" y1="${mid}" x2="${Rr}" y2="${mid}" stroke="currentColor"/>`;
+  g += `<rect x="${x(1)}" y="${mid-34}" width="${x(17)-x(1)}" height="26" rx="5" fill="var(--silver)"/>`;
+  g += `<rect x="${x(17)}" y="${mid+8}" width="${x(107)-x(17)}" height="26" rx="5" fill="var(--gold)"/>`;
+  g += `<text x="${x(1)}" y="${mid-44}">features: days 1–17</text>`;
+  g += `<text x="${x(17)+8}" y="${mid+56}">label: left within 90 days?</text>`;
+  g += `<line x1="${x(17)}" y1="${mid-60}" x2="${x(17)}" y2="${mid+40}" stroke="var(--red)" stroke-width="3"/>`;
+  g += `<text x="${x(17)+8}" y="${mid-64}">snapshot 17 Jan</text>`;
+  g += `<text x="${x(107)}" y="${mid+56+(narrow?20:0)}" text-anchor="end">${narrow ? "17 Apr" : "label final on 17 Apr"}</text>`;
+  [[9,"wave 1 survey"]].forEach(w => { g += `<circle cx="${x(w[0])}" cy="${mid}" r="5" fill="var(--bronze)"/>`; if (!narrow) g += `<text x="${x(w[0])}" y="${mid+24}" text-anchor="middle">${w[1]}</text>`; });
+  svgEl(s, W, H, `<g style="color:var(--ink)">${g}</g>`);
+};
+const ro = new ResizeObserver(() => { drawScd(); drawChurn(); });
+ro.observe($("scdFig")); ro.observe($("churnFig"));
+
+$("copyBtn").addEventListener("click", async () => {
+  const b = $("copyBtn");
+  try { await navigator.clipboard.writeText($("cmds").textContent); b.textContent = "Copied"; }
+  catch (e) { b.textContent = "Select the text to copy"; }
+  setTimeout(() => { b.textContent = "Copy commands"; }, 2000);
+});
+}
+</script>
+</body>
+</html>

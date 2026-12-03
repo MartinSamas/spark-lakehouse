@@ -112,14 +112,24 @@ with DAG(
     dq_silver_gate = EmptyOperator(task_id="dq_silver_gate")
 
     with TaskGroup(group_id="gold_marts") as gold_marts:
-        # TODO: Replace placeholders with parallel Gold mart PySpark tasks.
-        gold_project_profitability_todo = EmptyOperator(task_id="gold_project_profitability_todo")
-        gold_department_finance_todo = EmptyOperator(task_id="gold_department_finance_todo")
-        gold_client_engagement_todo = EmptyOperator(task_id="gold_client_engagement_todo")
-        gold_hr_enps_analytics_todo = EmptyOperator(task_id="gold_hr_enps_analytics_todo")
-        gold_employee_churn_features_todo = EmptyOperator(
-            task_id="gold_employee_churn_features_todo"
-        )
+        # Independent marts read only Silver, so they run in parallel. Each job is idempotent
+        # per `batch_date` (partition replace / full rebuild) and raises on a failed hard
+        # Gold DQ check, which fails its task.
+        for job in (
+            "build_project_profitability",
+            "build_department_finance",
+            "build_client_engagement",
+            "build_hr_enps_analytics",
+            "build_employee_churn_features",
+        ):
+            BashOperator(
+                task_id=job,
+                bash_command=(
+                    'spark-submit --master "${SPARK_MASTER_URL:-spark://spark-master:7077}" '
+                    f"/opt/workspace/spark_jobs/gold/{job}.py "
+                    '--batch-date "{{ ds }}" --run-id "{{ run_id }}"'
+                ),
+            )
 
     # TODO: Wire Gold DQ gate validating Gold mart schemas, primary keys & KPI sanity bounds.
     dq_gold_gate = EmptyOperator(task_id="dq_gold_gate")

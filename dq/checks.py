@@ -310,3 +310,76 @@ def check_quarantine_ratio(
         table_name=table_name,
         severity=severity,
     )
+
+
+def check_value_range(
+    df: DataFrame,
+    column_name: str,
+    *,
+    min_value: float | None = None,
+    max_value: float | None = None,
+    run_id: str,
+    batch_date: str | date,
+    layer: str,
+    table_name: str,
+    severity: str = "ERROR",
+) -> DQCheckResult:
+    """Verify non-NULL values of `column_name` lie within `[min_value, max_value]`.
+
+    Either bound may be omitted. NULLs are ignored (pair with `check_not_null_columns` when
+    the column is mandatory). Used for Gold KPI sanity bounds (eNPS in [-100, 100], rates in
+    [0, 1], non-negative hours and amounts).
+    """
+    col = F.col(column_name)
+    violation = F.lit(False)
+    if min_value is not None:
+        violation = violation | (col < F.lit(min_value))
+    if max_value is not None:
+        violation = violation | (col > F.lit(max_value))
+    return build_result(
+        check_name=f"range_{column_name}",
+        failed_count=df.filter(col.isNotNull() & violation).count(),
+        total_count=df.count(),
+        run_id=run_id,
+        batch_date=batch_date,
+        layer=layer,
+        table_name=table_name,
+        severity=severity,
+    )
+
+
+def check_reconciliation(
+    expected_total: float | None,
+    actual_total: float | None,
+    *,
+    check_name: str,
+    abs_tolerance: float = 1e-6,
+    run_id: str,
+    batch_date: str | date,
+    layer: str,
+    table_name: str,
+    severity: str = "ERROR",
+) -> DQCheckResult:
+    """Verify a total survives a layer hop (e.g. Silver hours == Gold `billable_hours`).
+
+    Violated when `|expected - actual| > abs_tolerance` (NULL totals count as 0). The rounded
+    absolute difference is stored in `failed_count` and the rounded expected total in
+    `total_count`, so the audit row shows how far off the totals are. This is the "zero
+    silent data loss" proof between Silver and Gold.
+    """
+    expected = float(expected_total or 0.0)
+    actual = float(actual_total or 0.0)
+    diff = abs(expected - actual)
+    violated = diff > abs_tolerance
+    return build_result(
+        check_name=check_name,
+        # At least 1 when violated, so a sub-unit mismatch never shows as "0 failed".
+        failed_count=max(1, int(round(diff))) if violated else 0,
+        total_count=int(round(abs(expected))),
+        run_id=run_id,
+        batch_date=batch_date,
+        layer=layer,
+        table_name=table_name,
+        severity=severity,
+        violated=violated,
+    )

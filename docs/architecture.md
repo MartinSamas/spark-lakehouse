@@ -34,7 +34,8 @@ All zones are Delta Lake tables under `LAKEHOUSE_ROOT`. Every job takes `--batch
 | **Silver facts** (`silver_timesheets`, `silver_invoices`, `silver_expenses`, `silver_crm_events`, `silver_survey_*`) | `lakehouse/silver/<table>` | `_batch_date` | `replaceWhere _batch_date = '<batch_date>'` (an empty result clears the partition) |
 | **Silver dimensions** (`silver_clients`, `silver_projects`, `silver_employees_scd2`, `silver_fx_rates_daily`) | `lakehouse/silver/<table>` | None | Rebuilt from **all** Bronze and overwritten, so re-running an old date never truncates later history |
 | **Silver Quarantine** | `lakehouse/silver_quarantine/<table>` | `_batch_date` | `replaceWhere _batch_date = '<batch_date>'` |
-| **Gold** | `lakehouse/gold/<table>` | <!-- TODO --> | <!-- TODO --> |
+| **Gold (date-grained marts)** (`gold_project_profitability`, `gold_department_finance`, `gold_client_engagement`) | `lakehouse/gold/<table>` | `year_month` / `year_month` / `event_date` | Months/days touched by the batch's Silver rows (+ the batch's own month/day) are recomputed from **all** Silver history and replaced via `replaceWhere <col> IN (...)`; `--full-refresh` overwrites everything |
+| **Gold (snapshot marts)** (`gold_project_profitability_summary`, `gold_hr_enps_analytics`, `gold_hr_survey_comments`, `gold_employee_churn_features`) | `lakehouse/gold/<table>` | None | Small; rebuilt from Silver and overwritten each run (attrition windows / churn labels mature with the Silver watermark) |
 | **DQ Audit** | `lakehouse/dq/dq_audit_results` | `batch_date` | Delete `(batch_date, layer, table_name)` + append |
 
 **Reconciliation guarantee:** for every Silver fact table, `bronze rows = silver rows + quarantine rows` per batch. Superseded duplicates are quarantined with `duplicate_superseded` instead of being dropped. This was verified on the 14-day slice: timesheets `36,368 = 26,711 + 9,657`.
@@ -125,7 +126,13 @@ Each Silver job writes all of its checks for a table to `dq_audit_results` in on
 | Silver | `silver_survey_answers` | `missing_written_comment_rate` | `WARN` | Blank `written_answer` > 2% (flagged `has_written_comment = false`, not quarantined) | Log, continue |
 | Silver | `silver_fx_rates_daily` | `stale_forward_filled_rate` | `WARN` | Any rate carried forward ≥ 4 days (a missing weekday file) | Log, continue |
 | Silver | `silver_crm_events` | `skewed_key_share_vip_corp_001` | `WARN` | Informational: `VIP_CORP_001` share > 60% (~45% expected) | Log, continue |
-| <!-- TODO: Bronze & Gold gates --> | | | | | |
+| Gold | all Gold tables | `expected_schema`, `not_null_<grain>`, `unique_<grain>` | `ERROR` | Column names/types as documented; grain keys non-null and unique | Fail task |
+| Gold | `gold_project_profitability` | `unpriced_timesheet_rows` | `ERROR` | Every Silver timesheet finds an SCD2 rate valid on its `work_date` | Fail task |
+| Gold | profitability, department finance, client engagement, HR eNPS | `reconcile_*` | `ERROR` | Silver total = Gold total for the recomputed slice (hours, labor cost, net revenue, expense count/EUR, event count, ARR, respondents; tolerance = cent rounding) | Fail task |
+| Gold | HR eNPS / churn / profitability / client engagement | `range_*` | `ERROR` | eNPS ∈ [−100, 100]; attrition rates ∈ [0, 1]; Q02–Q10 averages ∈ [1, 5]; avg daily hours ∈ [0, 24]; hours, costs, latency ≥ 0 | Fail task |
+| Gold | `gold_employee_churn_features` | `terminated_before_snapshot`, `final_label_not_null` | `ERROR` | Leakage guard: no employee who left on/before the snapshot; a final label is never NULL | Fail task |
+| Gold | department finance / HR eNPS / churn / profitability | `range_*`, `not_null_*` | `WARN` | Utilization > 150%, response rate > 100%, compa-ratio outside [0.2, 5], missing project attributes | Log, continue |
+| <!-- TODO: Bronze gate --> | | | | | |
 
 **Observed on the 14-day slice:** all `ERROR` checks pass. WARN fires daily for the timesheet quarantine ratio (~19% of distinct entries invalid) and for timesheet/expense duplicate rates (~9%). These are genuine source issues, so the warnings are the intended signal.
 
@@ -134,3 +141,34 @@ Each Silver job writes all of its checks for a table to `dq_audit_results` in on
 ## 7. Orchestration & Reporting Layer Design
 
 <!-- TODO: Summarize your Airflow DAG schedule, task dependencies, retry/timeout policies, Gold mart refresh pattern, and how DuckDB reads Delta tables in Streamlit. -->
+
+---
+
+## 8. Gold Layer Design
+
+All Gold jobs live in `spark_jobs/gold/` (shared helpers in `_common.py`), read **only Silver**, and write their DQ results to `dq_audit_results` with `layer = 'gold'` before the hard gate runs. The KPI formulas follow `SANITY_CHECKS.md` §2.
+
+| Table | Grain | Highlights |
+| :--- | :--- | :--- |
+| `gold_project_profitability` | `(project_id, year_month)` | Revenue by `issued_date` month: positive invoices vs. negative credit notes, `net_revenue_eur`. Labor by `work_date` month: `labor_cost_eur = Σ hours × hourly_rate_eur`, with the rate taken from the SCD2 version valid on `work_date` (broadcast range join). `gross_margin_pct` is NULL when net revenue = 0. |
+| `gold_project_profitability_summary` | `project_id` | Lifetime totals for **every** project (inactive ones included), cumulative budget burn, `remaining_budget_eur`, `is_over_budget`. |
+| `gold_department_finance` | `(department, category, year_month)` | Expenses per category. `dept_*` columns are department-level (repeated per category, never summed): average daily headcount from an SCD2 daily roster, capacity = 8 h × active weekday, billable utilization from point-in-time department attribution of hours. |
+| `gold_client_engagement` | `(client_id, client_tier, event_type, event_date)` | Event count, API latency (`api_call` only), critical tickets, pipeline ARR (raw / probability-weighted / closed-won). Amount columns are 0 rather than NULL, so they stay additive. |
+| `gold_hr_enps_analytics` | `(department, seniority_level, work_mode, survey_wave)` | Latest response per employee per wave. eNPS = (promoters − detractors) / respondents × 100. Q02–Q10 averages. Snapshot headcount, response rate, voluntary/involuntary attrition within 90 days after the wave snapshot. Promoter/passive/detractor counts let the dashboard re-aggregate exactly. |
+| `gold_hr_survey_comments` | `(survey_id, question_id)` | Non-blank written answers + overall comments with segment attributes and `enps_category`, **without `emp_id`** (anonymized for the dashboard). |
+| `gold_employee_churn_features` | `(emp_id, survey_wave)` | Point-in-time ML table, one snapshot per closed survey wave (Wave 1 → **day 17 = 2026-01-17**). See below. |
+
+**Silver watermark:** the latest processed `_batch_date` of `silver_timesheets`. Open-ended SCD2 versions are clipped to it when building rosters, attrition windows and labels, so a Gold run never assumes facts Silver has not seen yet.
+
+**Survey-wave snapshots:** the snapshot day is the day after the wave's last drop. A wave is *closed* once Silver has processed that day (no further answers can arrive for it). Outcomes are observed in `(snapshot, snapshot + 90 d]`, clipped to the watermark (`attrition_observed_until`, `label_is_final`).
+
+**Churn feature leakage controls:**
+- Population = employees active on the snapshot day. Attributes come from the SCD2 version valid that day, so a later raise, promotion or department move is invisible.
+- `compa_ratio` divides by the median rate of the active peers in the same `(department, seniority_level)` **on that day**. Employees who already left are excluded from the median.
+- Timesheet features cover the 17 days ending on the snapshot **and** only rows with `_batch_date ≤ snapshot` (late arrivals are excluded).
+- Survey features come only from the snapshot's own wave.
+- Label `churned_within_quarter`: 1 if the first `termination_date` falls in `(snapshot, snapshot + 90 d]`; 0 once that window is fully observed; NULL until then. `label_churn_type` is for analysis only and is never a feature.
+- Enforced by the ERROR checks `terminated_before_snapshot` and `final_label_not_null`, and by unit tests covering a post-snapshot raise, a post-snapshot timesheet and a late-arriving timesheet.
+- `WHERE survey_wave = 1` gives the specified day-17 table. Later waves (Wave 2, and waves in the 70-day holdout) give out-of-time evaluation snapshots built by the same code.
+
+**Skew in Gold:** `gold_client_engagement` aggregates the skewed `VIP_CORP_001` key without salting. Hash aggregation pre-aggregates map-side, so each input partition sends at most one partial row per group to the shuffle. The skew-sensitive enrichment join is handled in Silver (section 5).
