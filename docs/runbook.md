@@ -99,6 +99,17 @@ docker compose exec spark-master python3 scripts/run_pipeline.py \
   --only silver.timesheets silver.invoices_expenses
 ```
 
+Gold marts rebuild from all of Silver, so after a backfill run them once (for the last loaded date):
+
+```bash
+docker compose exec spark-master python3 scripts/run_pipeline.py \
+  --start 2026-07-19 --end 2026-07-19 --layers gold --master 'local[4]'
+
+# Extra churn snapshot for out-of-time evaluation (label filled once its 90-day horizon is loaded)
+docker compose exec spark-master spark-submit /opt/workspace/spark_jobs/gold/build_employee_churn_features.py \
+  --batch-date 2026-07-19 --cut-date 2026-01-17 --cut-date 2026-07-20
+```
+
 Individual Silver jobs also accept `--batch-date` via `spark-submit`. `transform_crm_events.py` also takes `--strategy {broadcast,salted,sort_merge}` for the skew comparison.
 
 ### Running Unit Tests

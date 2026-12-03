@@ -34,7 +34,8 @@ All zones are Delta Lake tables under `LAKEHOUSE_ROOT`. Every job takes `--batch
 | **Silver facts** (`silver_timesheets`, `silver_invoices`, `silver_expenses`, `silver_crm_events`, `silver_survey_*`) | `lakehouse/silver/<table>` | `_batch_date` | `replaceWhere _batch_date = '<batch_date>'` (an empty result clears the partition) |
 | **Silver dimensions** (`silver_clients`, `silver_projects`, `silver_employees_scd2`, `silver_fx_rates_daily`) | `lakehouse/silver/<table>` | None | Rebuilt from **all** Bronze and overwritten, so re-running an old date never truncates later history |
 | **Silver Quarantine** | `lakehouse/silver_quarantine/<table>` | `_batch_date` | `replaceWhere _batch_date = '<batch_date>'` |
-| **Gold** | `lakehouse/gold/<table>` | <!-- TODO --> | <!-- TODO --> |
+| **Gold marts** (`gold_project_profitability`, `gold_project_summary`, `gold_department_finance`, `gold_client_engagement`, `gold_hr_enps_analytics`, `gold_hr_enps_drivers`) | `lakehouse/gold/<table>` | None (small aggregates) | Rebuilt from **all** Silver and overwritten: idempotent, and re-running an old date never shrinks a mart |
+| **Gold ML features** (`gold_employee_churn_features`) | `lakehouse/gold/gold_employee_churn_features` | `snapshot_date` | `replaceWhere snapshot_date IN (<cuts>)`: adding a new cut keeps earlier snapshots |
 | **DQ Audit** | `lakehouse/dq/dq_audit_results` | `batch_date` | Delete `(batch_date, layer, table_name)` + append |
 
 **Reconciliation guarantee:** for every Silver fact table, `bronze rows = silver rows + quarantine rows` per batch. Superseded duplicates are quarantined with `duplicate_superseded` instead of being dropped. This was verified on the 14-day slice: timesheets `36,368 = 26,711 + 9,657`.
@@ -125,11 +126,44 @@ Each Silver job writes all of its checks for a table to `dq_audit_results` in on
 | Silver | `silver_survey_answers` | `missing_written_comment_rate` | `WARN` | Blank `written_answer` > 2% (flagged `has_written_comment = false`, not quarantined) | Log, continue |
 | Silver | `silver_fx_rates_daily` | `stale_forward_filled_rate` | `WARN` | Any rate carried forward ≥ 4 days (a missing weekday file) | Log, continue |
 | Silver | `silver_crm_events` | `skewed_key_share_vip_corp_001` | `WARN` | Informational: `VIP_CORP_001` share > 60% (~45% expected) | Log, continue |
-| <!-- TODO: Bronze & Gold gates --> | | | | | |
+| Gold | all marts | `not_null_<grain>` / `unique_<grain>` | `ERROR` | Grain columns non-null and unique | Fail task |
+| Gold | `gold_project_profitability` | `labor_cost_point_in_time_complete` | `ERROR` | Every Silver timesheet finds an SCD2 version on `work_date` (no un-costed hours) | Fail task |
+| Gold | `gold_project_profitability` | `range_billable_hours`, `range_labor_cost_eur` | `ERROR` | `>= 0` | Fail task |
+| Gold | `gold_department_finance` | `range_total_expense_eur`, `range_billable_utilization_pct` | `ERROR` | `>= 0` | Fail task |
+| Gold | `gold_department_finance` | `not_null_avg_headcount` | `WARN` | Spend in a department-month with no active employee | Log, continue |
+| Gold | `gold_client_engagement` | `events_reconcile_with_silver` | `ERROR` | `sum(event_count)` = Silver event rows | Fail task |
+| Gold | `gold_hr_enps_analytics` | `range_enps_score`, `range_*_attrition_rate` | `ERROR` | eNPS in `[-100, 100]`, rates in `[0, 100]` | Fail task |
+| Gold | `gold_hr_enps_analytics` | `respondents_reconcile_with_silver` | `ERROR` | Every Silver response lands in a cell | Fail task |
+| Gold | `gold_hr_enps_drivers` | `range_avg_score` | `ERROR` | Driver averages in `[1, 5]` | Fail task |
+| Gold | `gold_employee_churn_features` | `no_terminated_employee_in_population` | `ERROR` | Leakage guard: nobody terminated on/before the cut is in the snapshot | Fail task |
+| Gold | `gold_employee_churn_features` | `label_present_when_horizon_observed` | `ERROR` | `churned_within_quarter` non-NULL once the 90-day horizon is fully loaded | Fail task |
+| Gold | `gold_employee_churn_features` | `range_compa_ratio`, `range_avg_daily_hours`, `range_enps_score` | `ERROR` | `> 0`, `[0, 24]`, `[0, 10]` | Fail task |
+| <!-- TODO: Bronze gate --> | | | | | |
 
 **Observed on the 14-day slice:** all `ERROR` checks pass. WARN fires daily for the timesheet quarantine ratio (~19% of distinct entries invalid) and for timesheet/expense duplicate rates (~9%). These are genuine source issues, so the warnings are the intended signal.
 
 > **Dataset drift vs. `SANITY_CHECKS.md`:** distinct-key counts match exactly (33,051 timesheets, 6,552 expenses, 746 surveys, 43 orphan invoices, 42,507 CRM events / 19,151 VIP, 84 FX rows). Duplicate and anomaly counts in the downloaded landing files are about 2× the documented ones (e.g. 36,368 raw timesheets vs 34,675; 441 European `issued_at` strings vs 211), verified directly on the raw files. Silver reconciles exactly against the actual data.
+
+## 6a. Gold Layer Design
+
+All marts read only Silver, take employee attributes **point-in-time** from `silver_employees_scd2`, store additive counts/sums next to every ratio (so dashboards can roll up without averaging percentages), and return NULL instead of dividing by zero. Shared helpers: `spark_jobs/gold/_common.py`.
+
+| Mart | Grain | Key definitions |
+| :--- | :--- | :--- |
+| `gold_project_profitability` | `(project_id, year_month)` | Revenue by `issued_date` month (credit notes kept negative); labor = `hours × hourly_rate_eur` valid on `work_date`; revenue and labor months full-outer-joined; `budget_utilization_pct` = **cumulative** labor cost to date ÷ `budget_eur` (budget burn). `gold_project_summary` = lifetime totals per project. |
+| `gold_department_finance` | `(department, category, year_month)` | Expenses by `expense_date` month. Department-month workforce metrics are repeated on each category row: `avg_headcount` (average daily active employees), `capacity_hours` (active weekdays × 8h), `billable_hours` (timesheets attributed to the employee's department on `work_date`), `billable_utilization_pct`. |
+| `gold_client_engagement` | `(client_id, client_tier, event_type, event_date)` | `event_count`, `avg_api_latency_ms` (`api_call` only), `api_error_count` (5xx), `critical_ticket_count`, `pipeline_arr_delta_eur` and probability-`weighted_arr_delta_eur` (`contract_renewal`). The VIP skew is harmless here because partial aggregation collapses the hot key before the shuffle. |
+| `gold_hr_enps_analytics` | `(department, seniority_level, work_mode, survey_wave)` | Attributes as of `survey_date`; promoter/passive/detractor counts and `enps_score`; `avg_q02_*`..`avg_q10_*`; attrition cohort = active on the wave's first day, leavers = cohort `termination_date` in `[wave_start, next_wave_start)` split by `churn_type`; `response_rate_pct`. `gold_hr_enps_drivers` holds the same drivers in long format (`answer_count`, `score_sum`, `avg_score`). |
+| `gold_employee_churn_features` | `(emp_id, snapshot_date)` | See below. |
+
+**Churn feature table (leakage control).** Default cut `2026-01-17` (day 17, right after Wave 1); `--cut-date` adds snapshots for out-of-time evaluation on the holdout.
+- **Population:** employees whose SCD2 version valid on the cut is active.
+- **Features:** all from data available on the cut:
+  - attributes and `compa_ratio` (rate ÷ the `(department, seniority_level)` median among the cut-date population)
+  - `tenure_years`, and `months_since_promotion` (falls back to hire date if never promoted)
+  - 17-day timesheet window (`work_date` and `_batch_date` ≤ cut): `avg_daily_hours`, `weekend_work_days`, …
+  - latest survey response on or before the cut: `enps_score`, `q02_*`..`q10_*`; non-respondents keep NULLs plus `responded_survey = false`
+- **Target:** `churned_within_quarter` = termination in `(cut, cut + 90 days]`. It stays **NULL, not 0**, until the horizon is fully loaded (`label_complete`); termination data is used only for the label.
 
 ## 7. Orchestration & Reporting Layer Design
 

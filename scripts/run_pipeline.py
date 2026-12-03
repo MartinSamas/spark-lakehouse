@@ -6,6 +6,9 @@ Useful for iterating on the 14-day slice without Airflow, e.g. inside the Spark 
         --start 2026-01-01 --end 2026-01-14 --layers bronze silver --master local[4]
 
 Each layer runs every batch_date in order, so the result matches a sequential daily backfill.
+Gold rebuilds every mart from all of Silver, so after a backfill run it once for the last date:
+
+    ... scripts/run_pipeline.py --start 2026-07-19 --end 2026-07-19 --layers gold
 """
 
 from __future__ import annotations
@@ -69,7 +72,30 @@ def silver_steps() -> list[Step]:
     ]
 
 
-LAYERS: dict[str, Callable[[], list[Step]]] = {"bronze": bronze_steps, "silver": silver_steps}
+def gold_steps() -> list[Step]:
+    from spark_jobs.gold import (
+        build_client_engagement,
+        build_department_finance,
+        build_employee_churn_features,
+        build_hr_enps_analytics,
+        build_project_profitability,
+    )
+
+    # Marts are independent of each other (parallel in the DAG); each rebuilds from all Silver.
+    return [
+        ("gold.project_profitability", build_project_profitability.run),
+        ("gold.department_finance", build_department_finance.run),
+        ("gold.client_engagement", build_client_engagement.run),
+        ("gold.hr_enps_analytics", build_hr_enps_analytics.run),
+        ("gold.employee_churn_features", build_employee_churn_features.run),
+    ]
+
+
+LAYERS: dict[str, Callable[[], list[Step]]] = {
+    "bronze": bronze_steps,
+    "silver": silver_steps,
+    "gold": gold_steps,
+}
 
 
 def date_range(start: str, end: str) -> list[str]:
@@ -81,7 +107,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--start", required=True, help="First batch date (YYYY-MM-DD).")
     parser.add_argument("--end", required=True, help="Last batch date (YYYY-MM-DD).")
-    parser.add_argument("--layers", nargs="+", choices=list(LAYERS), default=list(LAYERS))
+    parser.add_argument("--layers", nargs="+", choices=list(LAYERS), default=["bronze", "silver"])
     parser.add_argument("--only", nargs="*", default=None, help="Run only these step names.")
     parser.add_argument("--master", default=None, help="Spark master (default: env / local[*]).")
     args = parser.parse_args()

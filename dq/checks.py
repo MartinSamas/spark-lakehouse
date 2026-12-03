@@ -310,3 +310,33 @@ def check_quarantine_ratio(
         table_name=table_name,
         severity=severity,
     )
+
+
+def check_column_range(
+    df: DataFrame,
+    column: str,
+    *,
+    min_value: float | None = None,
+    max_value: float | None = None,
+    run_id: str,
+    batch_date: str | date,
+    layer: str,
+    table_name: str,
+    severity: str = "ERROR",
+) -> DQCheckResult:
+    """Verify non-NULL values of `column` lie within `[min_value, max_value]` (KPI bounds)."""
+    out_of_range = F.lit(False)
+    if min_value is not None:
+        out_of_range = out_of_range | (F.col(column) < F.lit(min_value))
+    if max_value is not None:
+        out_of_range = out_of_range | (F.col(column) > F.lit(max_value))
+    return build_result(
+        check_name=f"range_{column}",
+        failed_count=df.filter(F.col(column).isNotNull() & out_of_range).count(),
+        total_count=df.count(),
+        run_id=run_id,
+        batch_date=batch_date,
+        layer=layer,
+        table_name=table_name,
+        severity=severity,
+    )
