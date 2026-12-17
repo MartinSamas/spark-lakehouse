@@ -20,7 +20,7 @@ from spark_jobs.gold import (
 from spark_jobs.gold.build_client_engagement import build_client_engagement as client_mart
 from spark_jobs.gold.build_department_finance import build_department_finance as dept_mart
 from spark_jobs.gold.build_employee_churn_features import build_churn_features
-from spark_jobs.gold.build_hr_enps_analytics import build_hr_enps
+from spark_jobs.gold.build_hr_enps_analytics import build_hr_enps, survey_comments
 from spark_jobs.gold.build_project_profitability import (
     build_monthly,
     build_summary,
@@ -213,13 +213,13 @@ def test_client_engagement_metrics(spark) -> None:
 def _surveys(spark):
     responses = spark.createDataFrame(
         [
-            ("S1", "EMP_A", D("2026-01-09"), 1, 10, "Promoter"),
-            ("S2", "EMP_C", D("2026-01-10"), 1, 3, "Detractor"),
-            ("S3", "EMP_B", D("2026-01-09"), 1, 8, "Passive"),
-            ("S4", "EMP_A", D("2026-02-20"), 2, 6, "Detractor"),
+            ("S1", "EMP_A", D("2026-01-09"), 1, 10, "Promoter", "Great team."),
+            ("S2", "EMP_C", D("2026-01-10"), 1, 3, "Detractor", "Pay is below market."),
+            ("S3", "EMP_B", D("2026-01-09"), 1, 8, "Passive", "Fine."),
+            ("S4", "EMP_A", D("2026-02-20"), 2, 6, "Detractor", None),
         ],
         "survey_id string, emp_id string, survey_date date, survey_wave int, enps_score long, "
-        "enps_category string",
+        "enps_category string, overall_comment string",
     ).withColumn("submitted_ts", F.to_timestamp("survey_date"))
     answers = spark.createDataFrame(
         [
@@ -265,6 +265,16 @@ def test_hr_enps_cells_drivers_and_attrition(spark) -> None:
 
 
 # --------------------------------------------------------------------------- churn features
+
+
+def test_survey_comments_are_anonymous_and_point_in_time(spark) -> None:
+    responses, _ = _surveys(spark)
+    comments = survey_comments(responses, _scd2(spark))
+    assert "emp_id" not in comments.columns
+    rows = {r.survey_id: r for r in comments.collect()}
+    assert set(rows) == {"S1", "S2", "S3"}  # S4 has no comment
+    assert (rows["S2"].department, rows["S2"].seniority_level) == ("Data", "Senior")
+    assert rows["S2"].comment == "Pay is below market."
 
 
 def test_churn_features_are_point_in_time_and_leak_free(spark) -> None:
@@ -356,6 +366,7 @@ def test_all_gold_jobs_run_end_to_end_and_are_idempotent(spark, tmp_path: Path) 
                 "gold_client_engagement",
                 "gold_hr_enps_analytics",
                 "gold_hr_enps_drivers",
+                "gold_hr_survey_comments",
                 "gold_employee_churn_features",
             )
         }

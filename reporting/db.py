@@ -61,3 +61,28 @@ def read_delta_table(relative_path: str, limit: int | None = None) -> pd.DataFra
         query += f" LIMIT {int(limit)}"
     with _connect_with_delta() as conn:
         return conn.execute(query).df()
+
+
+class _DeltaTables(dict):
+    """`str.format_map` source: `{gold_x}` -> `delta_scan('<root>/gold/gold_x')`."""
+
+    ZONES = {"gold_": "gold", "dq_": "dq"}
+
+    def __missing__(self, name: str) -> str:
+        zone = next((z for prefix, z in self.ZONES.items() if name.startswith(prefix)), None)
+        if zone is None:
+            raise KeyError(f"Reporting reads only Gold and DQ tables, not {name!r}")
+        rel_path = f"{zone}/{name}"
+        if not table_exists(rel_path):
+            raise FileNotFoundError(f"Delta table {rel_path} has not been built yet")
+        return _delta_scan_sql(resolve_table_path(rel_path))
+
+
+def query(sql: str) -> pd.DataFrame:
+    """Run DuckDB SQL whose `{table}` placeholders name Gold/DQ Delta tables.
+
+    Example: `query("SELECT count(*) FROM {gold_project_summary}")`. Only `gold_*` and `dq_*`
+    tables resolve, so the reporting layer cannot read Bronze/Silver by accident.
+    """
+    with _connect_with_delta() as conn:
+        return conn.execute(sql.format_map(_DeltaTables())).df()

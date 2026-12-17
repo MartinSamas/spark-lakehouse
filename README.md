@@ -1,4 +1,4 @@
-# CorpTech Enterprise Lakehouse & Medallion Pipeline (Starter)
+# CorpTech Enterprise Lakehouse & Medallion Pipeline
 
 Student starter repository for the **Apache Spark Lakehouse & Medallion Architecture** course project.
 
@@ -27,23 +27,34 @@ spark-lakehouse-starter/
 ├── scripts/
 │   ├── download_data.py          # Manifest-driven Cloudflare R2 downloader & verifier
 │   ├── download_data.sh          # Linux/macOS wrapper (uses uv / python3 / docker)
-│   └── download_data.ps1         # Windows PowerShell wrapper (uses uv / python / docker)
+│   ├── download_data.ps1         # Windows PowerShell wrapper (uses uv / python / docker)
+│   ├── run_pipeline.py           # Date-range runner (bulk backfill in one Spark session)
+│   ├── skew_benchmark.py         # crm_events join skew benchmark (docs/architecture.md §5)
+│   └── table_fingerprint.py      # Row-count + content hash per Delta table (idempotency proof)
 ├── dags/
-│   └── medallion_daily_dag.py    # Parameterized Airflow DAG (`clients` wired + TODO tasks)
+│   └── medallion_daily_dag.py    # Daily DAG: sensor → Bronze → gate → Silver → gate → Gold → gate → reporting
 ├── spark_jobs/
 │   ├── common/spark_session.py   # Shared Delta/S3A SparkSession builder & path helpers
-│   ├── bronze/                   # Reference `ingest_clients.py` + TODO skeletons
-│   ├── silver/                   # Reference `transform_clients.py` + TODO skeletons
-│   └── gold/                     # TODO skeletons for the 5 Gold marts
+│   ├── bronze/                   # 5 ingestion jobs, idempotent per `_batch_date`
+│   ├── silver/                   # Cleansing, quarantine, SCD2, FX spine, skew-aware CRM join
+│   ├── gold/                     # 5 Gold marts (point-in-time joins, leak-free churn features)
+│   └── ml/                       # Out-of-time churn model (Spark MLlib, bonus)
 ├── dq/
 │   ├── framework.py              # `DQCheckResult`, `dq_audit_results` Delta writer, gate runner
-│   └── checks.py                 # TODO skeletons for full Bronze/Silver/Gold DQ suite
+│   ├── checks.py                 # Reusable HARD/SOFT checks
+│   └── gates.py                  # Bronze / Silver / Gold gates run between layers
 ├── reporting/
 │   ├── db.py                     # DuckDB `delta_scan` helper
-│   └── app.py                    # Streamlit Home status page + 4 TODO view tabs
+│   └── app.py                    # Finance, HR/eNPS, CRM and DQ-health views (Gold + DQ only)
 ├── tests/
 │   ├── conftest.py               # PySpark local session fixture
-│   ├── test_clients_pipeline.py  # Working tests for reference `clients` Bronze/Silver & DQ audit
+│   ├── test_clients_pipeline.py  # Reference `clients` Bronze/Silver & DQ audit
+│   ├── test_bronze_ingestion.py  # Bronze jobs
+│   ├── test_silver_transforms.py # Silver rules, SCD2, FX, dedup, quarantine
+│   ├── test_gold_marts.py        # Gold KPIs, point-in-time logic, leakage, idempotency
+│   ├── test_dq_gates.py          # Gates block bad batches
+│   ├── test_churn_model.py       # Out-of-time split, planted-signal model test
+│   ├── test_dag.py               # DAG structure (run in the Airflow container)
 │   └── test_download_data.py     # Unit tests for manifest-driven R2 downloader & verification
 └── docs/
     ├── STUDENT_ASSIGNMENT.md
@@ -140,18 +151,17 @@ uv run --no-project --with ruff ruff format --check .
 
 ---
 
-## What Is Provided vs. What You Must Implement
+## Implementation Status
 
-### Provided in Starter
-- Dockerized **Spark 3.5.5 + Delta Lake 3.3.0 + Airflow 2.10.5 + DuckDB/Streamlit** environment (with JARs pre-baked for offline execution)
-- Manifest-driven Cloudflare R2 dataset download & verification scripts (`scripts/download_data.{py,sh,ps1}`)
-- Shared `SparkSession` builder (`spark_jobs/common/spark_session.py`)
-- Reference Bronze → Silver mini-pipeline for **`clients`** (`ingest_clients.py` & `transform_clients.py`), `dq_audit_results` schema/writer (`dq/framework.py`), and unit tests (`tests/test_clients_pipeline.py`)
-- Parameterized Airflow DAG skeleton (`dags/medallion_daily_dag.py`) and Streamlit overview skeleton (`reporting/app.py`)
+| Area | Where | Notes |
+| :--- | :--- | :--- |
+| Bronze ingestion (10 tables) | `spark_jobs/bronze/` | Zero-loss raw + `_batch_date` / `_ingested_at` / `_source_file`; `replaceWhere` per date |
+| Silver + quarantine | `spark_jobs/silver/` | Deterministic dedup, `dq_reasons[]` quarantine, SCD2 employees, FX LOCF spine, EUR normalization, broadcast CRM join |
+| Gold marts | `spark_jobs/gold/` | Project profitability, department finance, client engagement, HR eNPS/attrition (+ drivers, comments), churn features |
+| Data quality | `dq/checks.py`, `dq/gates.py` | Per-job checks + gates between layers, all logged to `dq_audit_results` |
+| Orchestration | `dags/medallion_daily_dag.py` | Weekend-aware sensor, retries/timeouts, gates never retried, `max_active_runs=1` |
+| Reporting | `reporting/app.py` | 4 Streamlit views over Gold + DQ via DuckDB `delta_scan` |
+| Bonus: churn model | `spark_jobs/ml/train_churn_model.py` | Out-of-time ROC-AUC 0.83 (logistic regression), feature importances in the HR view |
+| Design & evidence | `docs/architecture.md`, `docs/runbook.md` | Diagram, SCD2, skew benchmark, DQ catalogue, 200-day validation, backfill & idempotency procedure |
 
-### Student Deliverables (`TODO`)
-1. **Bronze Ingestion:** Implement `ingest_reference.py`, `ingest_hr.py`, `ingest_finance.py`, and `ingest_crm_surveys.py` with idempotent `_batch_date` partitioning.
-2. **Silver Transformations & Quarantine:** Implement `employees` SCD Type 2, `timesheets` dedup/quarantine, `fx_rates` calendar spine + LOCF, `invoices` & `expenses` EU date parsing + FX normalization + orphan quarantine, `crm_events` skew-mitigated join (with Spark UI evidence in `docs/architecture.md`), and `employee_surveys` explode + bounds checks.
-3. **Gold Data Marts:** Implement all 5 Gold tables (`gold_project_profitability`, `gold_department_finance`, `gold_client_engagement`, `gold_hr_enps_analytics`, `gold_employee_churn_features`).
-4. **Data Quality Gates:** Implement full Hard/Soft checks in `dq/checks.py` and wire `dq_*_gate` tasks in Airflow.
-5. **Orchestration & Reporting:** Wire all tasks in `dags/medallion_daily_dag.py`, build the 4 views in `reporting/app.py`, add tests in `tests/`, and complete `docs/architecture.md` and `docs/runbook.md`.
+Run all Spark/DQ tests with `docker compose exec spark-master pytest -q` and the DAG tests with `docker compose exec airflow-scheduler pytest -q /opt/workspace/tests/test_dag.py`.

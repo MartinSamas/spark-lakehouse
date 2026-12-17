@@ -2,7 +2,7 @@ FROM python:3.11-slim
 
 RUN useradd --create-home --shell /bin/bash appuser && \
     pip install --no-cache-dir \
-      "streamlit>=1.39.0" \
+      "streamlit>=1.50.0" \
       "duckdb>=1.1.0" \
       "pandas>=2.2.0" \
       "pyarrow>=17.0.0" \

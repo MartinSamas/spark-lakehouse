@@ -1,4 +1,4 @@
-"""Gold mart `gold_hr_enps_analytics` (+ long-format `gold_hr_enps_drivers`).
+"""Gold mart `gold_hr_enps_analytics` (+ `gold_hr_enps_drivers`, `gold_hr_survey_comments`).
 
 Grain: `(department, seniority_level, work_mode, survey_wave)`.
 
@@ -17,6 +17,9 @@ Grain: `(department, seniority_level, work_mode, survey_wave)`.
   `churn_type` / cohort headcount * 100. `response_rate_pct` = respondents / headcount.
   `attrition_window_days` gives each wave's window length (the last wave's window is longer),
   so compare rates across waves per window day, not raw.
+- `gold_hr_survey_comments`: one row per written overall comment with the respondent's
+  point-in-time department / seniority / work mode and eNPS category, for the filterable
+  comment view. `emp_id` is deliberately dropped: the reporting layer stays anonymous.
 """
 
 from __future__ import annotations
@@ -146,6 +149,24 @@ def attrition_cells(employees_scd2: DataFrame, windows: DataFrame) -> DataFrame:
     )
 
 
+def survey_comments(responses: DataFrame, employees_scd2: DataFrame) -> DataFrame:
+    """Anonymous written comments with point-in-time respondent attributes."""
+    return pit_employee_join(
+        responses.filter(F.col("overall_comment").isNotNull()),
+        "survey_date",
+        employees_scd2,
+        EMP_ATTRS,
+    ).select(
+        "survey_id",
+        "survey_wave",
+        "survey_date",
+        *EMP_ATTRS,
+        "enps_score",
+        "enps_category",
+        F.col("overall_comment").alias("comment"),
+    )
+
+
 def build_hr_enps(
     responses: DataFrame, answers: DataFrame, employees_scd2: DataFrame, data_end: str
 ) -> tuple[DataFrame, DataFrame]:
@@ -207,9 +228,12 @@ def run(
     )
     written = publish_gold(ctx, "gold_hr_enps_analytics", mart)
     drivers_w = publish_gold(ctx, "gold_hr_enps_drivers", drivers)
+    scd2 = ctx.read("silver", "silver_employees_scd2")
+    comments_w = publish_gold(ctx, "gold_hr_survey_comments", survey_comments(responses, scd2))
 
     common = dq_common(ctx, "gold_hr_enps_analytics")
     drivers_dq = dq_common(ctx, "gold_hr_enps_drivers")
+    comments_dq = dq_common(ctx, "gold_hr_survey_comments")
     respondents = written.agg(F.sum("respondent_count")).first()[0] or 0
     unmatched = responses.count() - respondents
     ctx.publish_checks(
@@ -225,6 +249,8 @@ def run(
             ),
             check_column_range(drivers_w, "avg_score", min_value=1, max_value=5, **drivers_dq),
             check_unique_key(drivers_w, [*CELL, "question_id"], **drivers_dq),
+            check_unique_key(comments_w, ["survey_id"], **comments_dq),
+            check_not_null_columns(comments_w, EMP_ATTRS, **comments_dq),
             # Every Silver response must land in a cell (point-in-time attributes found).
             build_result(
                 check_name="respondents_reconcile_with_silver",
@@ -237,6 +263,7 @@ def run(
     return {
         "gold_hr_enps_analytics": written.count(),
         "gold_hr_enps_drivers": drivers_w.count(),
+        "gold_hr_survey_comments": comments_w.count(),
         "respondents": respondents,
     }
 
