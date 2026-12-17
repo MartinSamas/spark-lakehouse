@@ -15,6 +15,8 @@ Grain: `(department, seniority_level, work_mode, survey_wave)`.
   `termination_date` falls in `[wave_start, next_wave_start)` (the last wave runs to the latest
   loaded date). `voluntary_attrition_rate` / `involuntary_attrition_rate` = leavers by
   `churn_type` / cohort headcount * 100. `response_rate_pct` = respondents / headcount.
+  `attrition_window_days` gives each wave's window length (the last wave's window is longer),
+  so compare rates across waves per window day, not raw.
 """
 
 from __future__ import annotations
@@ -51,6 +53,9 @@ def wave_windows(responses: DataFrame, data_end: str) -> DataFrame:
             "attrition_window_end",
             F.coalesce(F.lead("wave_start").over(w), F.date_add(F.lit(data_end).cast("date"), 1)),
         )
+        # Windows differ in length (the last wave runs to the latest loaded date), so expose
+        # it: attrition rates are only comparable across waves per window day.
+        .withColumn("attrition_window_days", F.datediff("attrition_window_end", "wave_start"))
     )
 
 

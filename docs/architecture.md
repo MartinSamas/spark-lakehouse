@@ -153,7 +153,7 @@ All marts read only Silver, take employee attributes **point-in-time** from `sil
 | `gold_project_profitability` | `(project_id, year_month)` | Revenue by `issued_date` month (credit notes kept negative); labor = `hours × hourly_rate_eur` valid on `work_date`; revenue and labor months full-outer-joined; `budget_utilization_pct` = **cumulative** labor cost to date ÷ `budget_eur` (budget burn). `gold_project_summary` = lifetime totals per project. |
 | `gold_department_finance` | `(department, category, year_month)` | Expenses by `expense_date` month. Department-month workforce metrics are repeated on each category row: `avg_headcount` (average daily active employees), `capacity_hours` (active weekdays × 8h), `billable_hours` (timesheets attributed to the employee's department on `work_date`), `billable_utilization_pct`. |
 | `gold_client_engagement` | `(client_id, client_tier, event_type, event_date)` | `event_count`, `avg_api_latency_ms` (`api_call` only), `api_error_count` (5xx), `critical_ticket_count`, `pipeline_arr_delta_eur` and probability-`weighted_arr_delta_eur` (`contract_renewal`). The VIP skew is harmless here because partial aggregation collapses the hot key before the shuffle. |
-| `gold_hr_enps_analytics` | `(department, seniority_level, work_mode, survey_wave)` | Attributes as of `survey_date`; promoter/passive/detractor counts and `enps_score`; `avg_q02_*`..`avg_q10_*`; attrition cohort = active on the wave's first day, leavers = cohort `termination_date` in `[wave_start, next_wave_start)` split by `churn_type`; `response_rate_pct`. `gold_hr_enps_drivers` holds the same drivers in long format (`answer_count`, `score_sum`, `avg_score`). |
+| `gold_hr_enps_analytics` | `(department, seniority_level, work_mode, survey_wave)` | Attributes as of `survey_date`; promoter/passive/detractor counts and `enps_score`; `avg_q02_*`..`avg_q10_*`; attrition cohort = active on the wave's first day, leavers = cohort `termination_date` in `[wave_start, next_wave_start)` split by `churn_type` (`attrition_window_days` exposes the window length; the last wave runs to the latest loaded date, so compare rates per window day); `response_rate_pct`. `gold_hr_enps_drivers` holds the same drivers in long format (`answer_count`, `score_sum`, `avg_score`). |
 | `gold_employee_churn_features` | `(emp_id, snapshot_date)` | See below. |
 
 **Churn feature table (leakage control).** Default cut `2026-01-17` (day 17, right after Wave 1); `--cut-date` adds snapshots for out-of-time evaluation on the holdout.
@@ -164,6 +164,21 @@ All marts read only Silver, take employee attributes **point-in-time** from `sil
   - 17-day timesheet window (`work_date` and `_batch_date` ≤ cut): `avg_daily_hours`, `weekend_work_days`, …
   - latest survey response on or before the cut: `enps_score`, `q02_*`..`q10_*`; non-respondents keep NULLs plus `responded_survey = false`
 - **Target:** `churned_within_quarter` = termination in `(cut, cut + 90 days]`. It stays **NULL, not 0**, until the horizon is fully loaded (`label_complete`); termination data is used only for the label.
+
+**Validated on the 200-day dataset** (Gold rebuilt for `2026-07-19`, each KPI recomputed independently from Silver in Spark SQL):
+
+| Check | Gold | Independent from Silver |
+| :--- | ---: | ---: |
+| Net revenue / credit notes (EUR) | 354,424,355 / −43,876,148 | identical |
+| Labor cost, point-in-time (EUR) | 60,758,511 | 60,758,509 (per-month rounding); the *current* rate would give 60,916,945 |
+| Expenses (EUR) | 31,845,317 | identical |
+| Company eNPS wave 1 / wave 2 (cell roll-up) | −68.0 / −69.5 | identical |
+| Leavers attributed to waves | 113 | 113 terminated employees in SCD2 |
+| CRM events / `VIP_CORP_001` share | 601,497 / 45.03% | `SANITY_CHECKS.md`: 45.05% |
+
+Churn snapshot `2026-01-17`: 1,200 employees, 40 churned within 90 days (35 voluntary, 5 involuntary), label complete, 82.5% Wave-1 response rate. The features carry plausible signal: churn is 4.2% among detractors vs 0% among promoters, and 7.1% for `compa_ratio < 0.9` vs 0.7% above 1.1.
+
+Data observations (source properties, not defects): 395 of 800 projects have cumulative labor above budget (median burn 97%); company gross margin is 82.9%.
 
 ## 7. Orchestration & Reporting Layer Design
 
